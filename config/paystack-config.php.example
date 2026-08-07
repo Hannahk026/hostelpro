@@ -1,0 +1,5 @@
+<?php
+// config/paystack-config.php
+
+define('PAYSTACK_PUBLIC_KEY', 'pk_test_your_public_key_here');
+define('PAYSTACK_SECRET_KEY', 'sk_test_your_secret_key_here');
