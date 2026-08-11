@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hannah Kere — Developer Portfolio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #121212;
+    --bg-panel: #1A1A1A;
+    --paper: #F2F2F0;
+    --paper-dim: #C4C4C0;
+    --muted: #8A8A87;
+    --line: #333333;
+    --line-bright: #9A9A96;
+    --stamp: #D6D6D0;
+    --stamp-dim: #5A5A56;
+    --avail: #A8B8A8;
+    --full: #B08A7A;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html{ scroll-behavior:smooth; }
+  body{
+    background: var(--bg);
+    color: var(--paper);
+    font-family: var(--sans);
+    line-height:1.6;
+  }
+  ::selection{ background: var(--stamp); color: var(--bg-panel); }
+
+  a{ color:inherit; }
+
+  .wrap{ max-width: 1040px; margin: 0 auto; padding: 0 28px; }
+
+  /* ---------- annotation label style ---------- */
+  .label{
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--line-bright);
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .label::before{
+    content:'';
+    width:22px; height:1px;
+    background: var(--line-bright);
+    display:inline-block;
+  }
+
+  /* ---------- nav ---------- */
+  header{
+    position: sticky; top:0; z-index:50;
+    background: rgba(15,33,56,0.88);
+    backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--line);
+  }
+  nav.wrap{
+    display:flex; align-items:center; justify-content:space-between;
+    height:64px;
+  }
+  .brand{
+    font-family: var(--mono);
+    font-size:14px; letter-spacing:0.08em;
+    color: var(--paper);
+    font-weight:500;
+  }
+  .brand span{ color: var(--stamp); }
+  .navlinks{ display:flex; gap:28px; font-family:var(--mono); font-size:13px; letter-spacing:0.04em; }
+  .navlinks a{ text-decoration:none; color:var(--muted); transition: color .2s; }
+  .navlinks a:hover{ color: var(--paper); }
+
+  /* ---------- hero ---------- */
+  .hero{ padding: 96px 0 72px; }
+  .hero-grid{
+    display:grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 56px;
+    align-items:center;
+  }
+  .hero h1{
+    font-family: var(--mono);
+    font-weight:600;
+    font-size: clamp(34px, 4.4vw, 54px);
+    line-height:1.12;
+    letter-spacing:-0.01em;
+    margin: 18px 0 20px;
+  }
+  .hero h1 .accent{ color: var(--stamp); }
+  .hero p.lede{
+    font-size: 17px;
+    color: var(--paper-dim);
+    max-width: 46ch;
+    margin-bottom: 30px;
+  }
+  .btnrow{ display:flex; gap:14px; flex-wrap:wrap; }
+  .btn{
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing:0.05em;
+    padding: 13px 22px;
+    border-radius: 3px;
+    text-decoration:none;
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    transition: all .2s ease;
+    border:1px solid transparent;
+  }
+  .btn-primary{ background: var(--stamp); color: var(--bg-panel); font-weight:600; }
+  .btn-primary:hover{ background:#ffffff; transform: translateY(-1px); }
+  .btn-ghost{ border-color: var(--line-bright); color: var(--paper); }
+  .btn-ghost:hover{ background: rgba(111,168,220,0.1); }
+
+  /* ---------- signature: room grid schematic ---------- */
+  .schematic{
+    background: var(--bg-panel);
+    border:1px solid var(--line);
+    border-radius:4px;
+    padding:22px;
+    position:relative;
+  }
+  .schematic-head{
+    display:flex; justify-content:space-between; align-items:baseline;
+    margin-bottom:16px;
+    font-family:var(--mono); font-size:11px; color:var(--muted); letter-spacing:0.08em;
+  }
+  .schematic-head b{ color:var(--paper); font-weight:600; }
+  .room-grid{
+    display:grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap:7px;
+  }
+  .room{
+    aspect-ratio: 1;
+    border-radius:2px;
+    background: rgba(111,168,220,0.08);
+    border: 1px solid var(--line);
+    position:relative;
+  }
+  .room.occ{ background: rgba(176,138,122,0.18); border-color: rgba(176,138,122,0.5); }
+  .room.avail{ background: rgba(168,184,168,0.14); border-color: rgba(168,184,168,0.4); }
+  .schematic-legend{
+    display:flex; gap:18px; margin-top:16px;
+    font-family:var(--mono); font-size:10.5px; color:var(--muted); letter-spacing:0.05em;
+  }
+  .dot{ width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:6px; }
+  .dot.avail{ background: var(--avail); }
+  .dot.occ{ background: var(--full); }
+
+  /* ---------- section shared ---------- */
+  section{ padding: 68px 0; border-top:1px solid var(--line); }
+  h2.section-title{
+    font-family: var(--mono);
+    font-size: 26px;
+    font-weight:600;
+    margin: 12px 0 34px;
+    letter-spacing:-0.01em;
+  }
+
+  /* ---------- about ---------- */
+  .about-text{ max-width: 62ch; color: var(--paper-dim); font-size:16px; }
+  .about-text strong{ color: var(--paper); font-weight:600; }
+
+  .about-grid{
+    display:grid;
+    grid-template-columns: 220px 1fr;
+    gap: 40px;
+    align-items:start;
+  }
+  .portrait-frame{
+    position:relative;
+  }
+  .portrait-frame img{
+    width:100%; aspect-ratio: 1 / 1; object-fit: cover;
+    display:block;
+    filter: grayscale(15%) contrast(1.02);
+    border-radius:4px;
+  }
+  .portrait-cap{
+    font-family: var(--mono); font-size:10.5px; letter-spacing:0.08em;
+    color: var(--muted); text-transform:uppercase;
+    margin-top:10px; text-align:center;
+  }
+
+  @media (max-width: 640px){
+    .about-grid{ grid-template-columns: 1fr; }
+    .portrait-frame{ max-width:220px; }
+  }
+
+  /* ---------- project ---------- */
+  .project-card{
+    background: var(--bg-panel);
+    border:1px solid var(--line);
+    border-radius:6px;
+    overflow:hidden;
+  }
+  .project-top{
+    padding: 30px 30px 0;
+  }
+  .project-title{
+    font-family: var(--mono);
+    font-size: 24px;
+    font-weight:600;
+    color: var(--paper);
+    margin-bottom:6px;
+  }
+  .project-sub{ color: var(--muted); font-size:14px; margin-bottom:20px; }
+  .stack-row{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:26px; }
+  .chip{
+    font-family: var(--mono); font-size:11.5px; letter-spacing:0.04em;
+    padding: 5px 11px; border:1px solid var(--line); border-radius:20px; color: var(--line-bright);
+  }
+  .project-body{ padding: 0 30px 30px; }
+  .project-desc{ color: var(--paper-dim); font-size:15.5px; margin-bottom:26px; max-width:70ch; }
+
+  .decision-grid{
+    display:grid; grid-template-columns: 1fr 1fr; gap:18px;
+    margin-bottom: 28px;
+  }
+  .decision{
+    border-left: 2px solid var(--line);
+    padding-left:16px;
+  }
+  .decision .num{ font-family:var(--mono); font-size:11px; color:var(--stamp); letter-spacing:0.1em; margin-bottom:6px; display:block;}
+  .decision h4{ font-size:15px; font-weight:600; margin-bottom:6px; color:var(--paper); }
+  .decision p{ font-size:13.8px; color: var(--muted); line-height:1.55; }
+
+  .modules{
+    background: rgba(0,0,0,0.15);
+    border:1px solid var(--line);
+    border-radius:4px;
+    padding: 18px 20px;
+    margin-bottom:26px;
+  }
+  .modules .label{ margin-bottom:12px; }
+  .module-list{ display:grid; grid-template-columns: repeat(3, 1fr); gap:8px 20px; list-style:none; font-size:13.5px; color:var(--paper-dim); }
+  .module-list li::before{ content:'▸ '; color: var(--avail); }
+
+  .project-links{ display:flex; gap:14px; }
+
+  /* ---------- footer ---------- */
+  footer{ border-top:1px solid var(--line); padding: 44px 0 60px; }
+  .footer-row{ display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:20px; }
+  .footer-links{ display:flex; gap:22px; font-family:var(--mono); font-size:13px; }
+  .footer-links a{ text-decoration:none; color:var(--muted); transition:color .2s; }
+  .footer-links a:hover{ color: var(--line-bright); }
+  .footer-note{ font-family: var(--mono); font-size:11.5px; color: var(--line); letter-spacing:0.05em; }
+
+  @media (max-width: 820px){
+    .hero-grid{ grid-template-columns: 1fr; }
+    .decision-grid{ grid-template-columns: 1fr; }
+    .module-list{ grid-template-columns: repeat(2, 1fr); }
+    .navlinks{ display:none; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    html{ scroll-behavior:auto; }
+    *{ transition:none !important; }
+  }
+
+  :focus-visible{ outline:2px solid var(--line-bright); outline-offset:3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <nav class="wrap">
+    <div class="brand">HANNAH<span>.K</span> — DEV LOG</div>
+    <div class="navlinks">
+      <a href="#about">About</a>
+      <a href="#project">Project</a>
+      <a href="#contact">Contact</a>
+    </div>
+  </nav>
+</header>
+
+<section class="hero wrap">
+  <div class="hero-grid">
+    <div>
+      <div class="label">FIELD NOTES / DEVELOPER PORTFOLIO</div>
+      <h1>I build systems that keep <span class="accent">records straight</span> when things get busy.</h1>
+      <p class="lede">Hannah Kere — BSc graduate and developer focused on full-stack web systems: clean data models, transaction-safe logic, and interfaces people actually want to use.</p>
+      <div class="btnrow">
+        <a class="btn btn-primary" href="#project">View the project ↓</a>
+        <a class="btn btn-ghost" href="https://github.com/Hannahk026/hostelpro" target="_blank" rel="noopener">Source on GitHub</a>
+      </div>
+    </div>
+
+    <div class="schematic" aria-hidden="true">
+      <div class="schematic-head">
+        <span>BLOCK A — OCCUPANCY</span>
+        <b>18 / 24</b>
+      </div>
+      <div class="room-grid" id="roomGrid"></div>
+      <div class="schematic-legend">
+        <span><span class="dot avail"></span>Available</span>
+        <span><span class="dot occ"></span>Occupied</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="about" class="wrap">
+  <div class="label">01 — ABOUT</div>
+  <h2 class="section-title">BSc graduate, building my way into the field.</h2>
+  <div class="about-grid">
+    <div>
+      <div class="portrait-frame">
+        <img src="profile.jpg" alt="Portrait of Hannah Kere">
+      </div>
+      <div class="portrait-cap">Hannah Kere</div>
+    </div>
+    <p class="about-text">
+      I like projects that force real decisions — not just "does it render," but <strong>does the data stay correct when two people click the same button at once.</strong> My main stack is PHP, MySQL, and Tailwind CSS, and I care most about the parts of an app that don't show up in a screenshot: transactions, validation, and what happens when something fails halfway through.
+    </p>
+  </div>
+</section>
+
+<section id="project" class="wrap">
+  <div class="label">02 — FEATURED PROJECT</div>
+  <h2 class="section-title">HostelPro — Hostel Management System</h2>
+
+  <div class="project-card">
+    <div class="project-top">
+      <div class="project-title">HostelPro</div>
+      <div class="project-sub">Full-stack hostel administration platform · Solo build · Final-year project, rebuilt post-graduation</div>
+      <div class="stack-row">
+        <span class="chip">PHP (PDO)</span>
+        <span class="chip">MySQL</span>
+        <span class="chip">Tailwind CSS</span>
+        <span class="chip">JavaScript</span>
+        <span class="chip">Paystack API</span>
+      </div>
+    </div>
+
+    <div class="project-body">
+      <p class="project-desc">
+        University hostels often run on paper and memory — lost payment records, double-booked rooms, complaints that go nowhere. HostelPro digitizes the whole lifecycle: registration, room allocation, fee payments, complaints, and support, with separate secure portals for students and administrators. Tested end-to-end by four external users via live tunnel before launch.
+      </p>
+
+      <div class="modules">
+        <div class="label" style="margin-bottom:10px;">SYSTEM MODULES</div>
+        <ul class="module-list">
+          <li>Room inventory (CRUD)</li>
+          <li>Transactional allocation</li>
+          <li>Room change requests</li>
+          <li>Paystack payments</li>
+          <li>Complaint tracking</li>
+          <li>WhatsApp + in-app support</li>
+          <li>Role-based dashboards</li>
+          <li>Dark / light mode</li>
+          <li>Admin student management</li>
+        </ul>
+      </div>
+
+      <div class="decision-grid">
+        <div class="decision">
+          <span class="num">DECISION 01</span>
+          <h4>Row-level locking on allocation</h4>
+          <p>Allocation touches three tables at once. <code>SELECT … FOR UPDATE</code> plus transactions stop two admins from double-booking the same last bed.</p>
+        </div>
+        <div class="decision">
+          <span class="num">DECISION 02</span>
+          <h4>Server-verified payments</h4>
+          <p>The frontend Paystack popup is never trusted directly — every reference is re-verified server-side against Paystack's API before a payment is marked complete.</p>
+        </div>
+        <div class="decision">
+          <span class="num">DECISION 03</span>
+          <h4>Allocation as history, not state</h4>
+          <p>Room assignment is a dedicated table, not a column — so every move, vacate, and swap is auditable, not just the current snapshot.</p>
+        </div>
+        <div class="decision">
+          <span class="num">DECISION 04</span>
+          <h4>Security fundamentals, not shortcuts</h4>
+          <p>Prepared statements throughout, bcrypt password hashing, and session-based role guards that block cross-role access even via direct URL.</p>
+        </div>
+      </div>
+
+      <div class="project-links">
+        <a class="btn btn-primary" href="https://github.com/Hannahk026/hostelpro" target="_blank" rel="noopener">View source →</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer id="contact" class="wrap">
+  <div class="label">03 — CONTACT</div>
+  <h2 class="section-title" style="margin-bottom:20px;">Open to opportunities — reach out.</h2>
+  <div class="footer-row">
+    <div class="footer-links">
+      <a href="https://github.com/Hannahk026" target="_blank" rel="noopener">GitHub</a>
+      <a href="mailto:kerebihannah1@gmail.com">Email</a>
+      <a href="https://www.linkedin.com/in/hannah-kerebi-685372380" target="_blank" rel="noopener">LinkedIn</a>
+    </div>
+    <div class="footer-note">BUILT WITH PHP, MYSQL &amp; PATIENCE</div>
+  </div>
+</footer>
+
+<script>
+  // Generate a semi-random but consistent room occupancy pattern for the schematic
+  const grid = document.getElementById('roomGrid');
+  const pattern = [1,1,0,1,0,1, 0,1,1,1,0,0, 1,0,1,1,1,0, 0,1,0,1,1,1];
+  pattern.forEach(state => {
+    const room = document.createElement('div');
+    room.className = 'room ' + (state ? 'occ' : 'avail');
+    grid.appendChild(room);
+  });
+</script>
+
+</body>
+</html>
