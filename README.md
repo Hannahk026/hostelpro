@@ -1,70 +1,96 @@
-# HostelPro — Hostel Management System
+# HostelPro: Hostel Management System
 
-A full-stack web application for managing student hostel operations — room allocation, payments, complaints, and support — built as my final year project and rebuilt from scratch with improved architecture, security, and UX.
+A full-stack web application for managing student hostel operations: room allocation, payments, complaints and support. It began as my final year project and I rebuilt it from scratch with a stronger architecture, better security and a cleaner interface.
 
-**Tech Stack:** PHP (PDO), MySQL, HTML, Tailwind CSS, JavaScript, Paystack API
+**Tech stack:** PHP (PDO), MySQL, HTML, Tailwind CSS, JavaScript, Paystack API
+
+---
+
+## Screenshots
+
+| Student login | Student dashboard |
+|---|---|
+| ![Student login](screenshots/login.png) | ![Student dashboard](screenshots/student-dashboard.png) |
+
+| Admin dashboard | Room management |
+|---|---|
+| ![Admin dashboard](screenshots/admin-dashboard.png) | ![Admin rooms](screenshots/admin-rooms.png) |
+
+![Room allocations](screenshots/admin-allocations.png)
 
 ---
 
 ## Features
 
 ### Student
-- Registration & secure login
-- Real-time room availability viewing
-- Room change requests with admin approval workflow
-- Hostel fee payments via Paystack (with server-side verification)
+- Registration and secure login
+- Live view of room availability
+- Room change requests with an admin approval workflow
+- Hostel fee payments through Paystack, verified on the server
 - Complaint submission and status tracking
-- WhatsApp + in-app support center
-- Dark/light mode
+- WhatsApp and in-app support centre
+- Dark and light mode
 
 ### Admin
-- Room inventory management (CRUD)
+- Room inventory management (create, read, update, delete)
 - Student-to-room allocation with transaction-safe occupancy tracking
-- Room change request approval (automated transactional swap)
+- Room change approval, done as an automated transactional swap
 - Student profile management
-- Payment records & collection overview
+- Payment records and a collections overview
 - Complaint management with staff assignment
 - Support ticket handling
-- Live dashboard with system-wide stats
+- Dashboard with live system-wide stats
 
 ---
 
 ## Architecture Highlights
 
-- **PDO with prepared statements** throughout — protects against SQL injection
-- **Password hashing** via `password_hash()` / `password_verify()` — no plain-text credentials
-- **Database transactions** for all multi-table operations (registration, allocation, room swaps) — ensures data consistency even if a step fails mid-way
-- **Row-level locking (`SELECT ... FOR UPDATE`)** during allocation to prevent race conditions when two admins act on the same room simultaneously
-- **Real payment verification** — the frontend Paystack popup is never trusted directly; every payment is verified server-side against Paystack's API using a secret key before being recorded
-- **Role-based access control** — separate session-based guards for admin and student areas, preventing cross-role access via direct URL
-- **Shared header/footer includes** — DRY principle applied across 13+ pages for consistent UI and maintainability
+- **PDO with prepared statements** throughout, which protects against SQL injection
+- **Password hashing** with `password_hash()` and `password_verify()`, so no plain-text passwords are stored
+- **Database transactions** for multi-table operations (registration, allocation, room swaps), so data stays consistent even if a step fails halfway
+- **Row-level locking** with `SELECT ... FOR UPDATE` during allocation, which prevents two admins from filling the same last bed at the same moment
+- **Server-side payment verification**: the Paystack popup in the browser is never trusted. Every payment is checked against Paystack's API with the secret key before it is recorded
+- **Unique payment references**, so the database itself refuses to record the same payment twice
+- **Role-based access control** with separate session guards for the admin and student areas, which blocks cross-role access by typing a URL
+- **Shared header and footer includes**, so the layout is consistent and easy to maintain across the pages
 
 ---
 
-## Database Schema
+## Database
 
-7 core tables: `users`, `students`, `rooms`, `allocations`, `room_change_requests`, `payments`, `complaints`, `support_requests` — with foreign key relationships enforcing referential integrity (e.g. rooms with active allocations can't be deleted).
-
----
-
-## Setup
-
-1. Clone/download the project into your local server's root (e.g. `htdocs` for XAMPP)
-2. Create a MySQL database and import the schema (see `/database/schema.sql`)
-3. Copy `config/db.php.example` to `config/db.php` and add your database credentials
-4. Copy `config/paystack-config.php.example` to `config/paystack-config.php` and add your Paystack test API keys
-5. Visit `index.php` in your browser
+8 tables: `users`, `students`, `rooms`, `allocations`, `room_change_requests`, `payments`, `complaints`, `support_requests`. Foreign keys enforce referential integrity (for example, a room with active allocations cannot be deleted). The full schema is in `database/schema.sql`.
 
 ---
 
-## Screenshots
+## Setup (local, using XAMPP)
 
-*(Add screenshots of the landing page, dashboards, and key features here)*
+1. Install [XAMPP](https://www.apachefriends.org) and start **Apache** and **MySQL** in the control panel.
+2. Put the project folder inside `C:\xampp\htdocs\` so the path is `C:\xampp\htdocs\hostelpro`.
+3. Open `http://localhost/phpmyadmin`, create a database called `hostelpro`, then use the **Import** tab to import `database/schema.sql`.
+4. Copy `config/db.php.example` to `config/db.php`. For a default XAMPP install, set the database to `hostelpro`, the user to `root` and the password to empty.
+5. Copy `config/paystack-config.php.example` to `config/paystack-config.php` and add your Paystack **test** keys. Never commit this file.
+6. Enable PHP's curl extension, which the payment verification needs. In XAMPP, click **Config** next to Apache, open `php.ini`, change `;extension=curl` to `extension=curl`, save, and restart Apache.
+7. Create an admin account. There is no admin sign-up page on purpose, so nobody can make themselves an admin from the website. First generate a password hash:
+
+   ```
+   C:\xampp\php\php.exe -r "echo password_hash('YourStrongPassword', PASSWORD_DEFAULT);"
+   ```
+
+   Then run this in the phpMyAdmin **SQL** tab, using your own email and the hash:
+
+   ```sql
+   INSERT INTO users (role, email, password)
+   VALUES ('admin', 'you@example.com', 'PASTE_THE_HASH_HERE');
+   ```
+
+8. Open `http://localhost/hostelpro/auth/login.php?role=admin` to log in as admin. Students register at `http://localhost/hostelpro/auth/register.php`.
 
 ---
 
 ## What I'd Improve Next
 
-- Automated email notifications for complaint/payment status changes
-- Admin analytics (occupancy trends, revenue over time)
-- Migrating raw PDO queries to a lightweight query builder for larger scale
+- Regenerate the session ID after login (`session_regenerate_id()`) to prevent session fixation
+- Add CSRF tokens to all forms, so another website cannot trigger actions for a logged-in user
+- Email notifications for complaint and payment status changes
+- Admin analytics, such as occupancy trends and revenue over time
+- Move from raw PDO queries to a lightweight query builder for larger scale
