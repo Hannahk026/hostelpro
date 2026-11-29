@@ -1,0 +1,4 @@
+<?php
+// config/support-config.php
+
+define('WHATSAPP_NUMBER', '2340000000000');
