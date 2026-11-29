@@ -10,8 +10,7 @@ A full-stack web application for managing student hostel operations: room alloca
 
 | Student login | Student dashboard |
 |---|---|
-| ![Student login](screenshots/login.png) | ![Student dashboard](screenshots/student-dashboard.png) |
-
+| ![Student login](screenshots/student-login.png) | ![Student dashboard](screenshots/student-dashboard.png) |
 | Admin dashboard | Room management |
 |---|---|
 | ![Admin dashboard](screenshots/admin-dashboard.png) | ![Admin rooms](screenshots/admin-rooms.png) |
