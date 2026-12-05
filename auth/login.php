@@ -2,6 +2,7 @@
 // auth/login.php
 session_start();
 require '../config/db.php';
+require '../includes/csrf.php';
 
 $error = '';
 $success = isset($_GET['registered']) ? "Registration successful! Please log in." : '';
@@ -10,6 +11,9 @@ $role = $_GET['role'] ?? 'student';
 $heading = $role === 'admin' ? 'Admin Login to HostelPro' : 'Student Login to HostelPro';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Reject the request before doing any work if the CSRF token is wrong
+    csrf_verify();
+
     $email = trim($_POST['email']);
     $password = $_POST['password'];
     $submittedRole = $_POST['role'] ?? 'student';
@@ -86,6 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php endif; ?>
 
         <form method="POST" class="space-y-4">
+            <?= csrf_field() ?>
             <input type="hidden" name="role" value="<?= htmlspecialchars($role) ?>">
             <input type="email" name="email" placeholder="Email" required class="w-full border dark:border-gray-600 dark:bg-gray-700 dark:text-white p-2 rounded">
 
