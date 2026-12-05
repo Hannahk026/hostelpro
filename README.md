@@ -69,7 +69,7 @@ A full-stack web application for managing student hostel operations: room alloca
 3. Open `http://localhost/phpmyadmin`, create a database called `hostelpro`, then use the **Import** tab to import `database/schema.sql`.
 4. Copy `config/db.php.example` to `config/db.php`. For a default XAMPP install, set the database to `hostelpro`, the user to `root` and the password to empty.
 5. Copy `config/paystack-config.php.example` to `config/paystack-config.php` and add your Paystack **test** keys. Never commit this file.
-6. Enable PHP's curl extension, which the payment verification needs. In XAMPP, click **Config** next to Apache, open `php.ini`, change `;extension=curl` to `extension=curl`, save, and restart Apache.
+6. Enable PHP's curl extension, which the payment verification needs. In XAMPP, click **Config** next to Apache, open `php.ini`, change `;extension=curl` to `extension=curl`, save, and restart Apache. If the payment page still says `curl_init()` is undefined, check `C:\xampp\apache\logs\error.log` for "Unable to load dynamic library 'curl'". That means Windows cannot find the helper files that live in `C:\xampp\php`. Fix it by adding `C:\xampp\php` to your system **Path** environment variable, then restart your computer.
 7. Create an admin account. There is no admin sign-up page on purpose, so nobody can make themselves an admin from the website. First generate a password hash:
 
    ```
