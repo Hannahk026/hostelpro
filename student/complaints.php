@@ -1,16 +1,25 @@
 <?php
 require '../includes/student-auth.php';
+require '../includes/csrf.php';
 require '../config/db.php';
 
 $error = '';
 $success = '';
 
+$allowedCategories = ['Plumbing', 'Electrical', 'Noise', 'Furniture', 'Cleanliness', 'Other'];
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $category = trim($_POST['category']);
-    $description = trim($_POST['description']);
+    // Reject the request before doing any work if the CSRF token is wrong
+    csrf_verify();
+
+    $category = trim($_POST['category'] ?? '');
+    $description = trim($_POST['description'] ?? '');
 
     if (empty($category) || empty($description)) {
         $error = "Please fill in all fields.";
+    } elseif (!in_array($category, $allowedCategories, true)) {
+        // A dropdown does not limit what an attacker can send, so check on the server
+        $error = "Invalid category.";
     } else {
         $stmt = $pdo->prepare("SELECT current_room_id FROM students WHERE id = ?");
         $stmt->execute([$_SESSION['student_id']]);
@@ -43,14 +52,12 @@ require '../includes/student-header.php';
     <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow mb-8">
         <h2 class="text-lg font-semibold mb-4 dark:text-white">Submit a Complaint</h2>
         <form method="POST" class="space-y-4">
+            <?= csrf_field() ?>
             <select name="category" required class="w-full border dark:border-gray-600 dark:bg-gray-700 dark:text-white p-2 rounded">
                 <option value="">Select Category</option>
-                <option value="Plumbing">Plumbing</option>
-                <option value="Electrical">Electrical</option>
-                <option value="Noise">Noise</option>
-                <option value="Furniture">Furniture</option>
-                <option value="Cleanliness">Cleanliness</option>
-                <option value="Other">Other</option>
+                <?php foreach ($allowedCategories as $cat): ?>
+                    <option value="<?= htmlspecialchars($cat) ?>"><?= htmlspecialchars($cat) ?></option>
+                <?php endforeach; ?>
             </select>
             <textarea name="description" placeholder="Describe the issue..." required rows="4" class="w-full border dark:border-gray-600 dark:bg-gray-700 dark:text-white p-2 rounded"></textarea>
             <button type="submit" class="bg-blue-600 text-white p-2 rounded hover:bg-blue-700 w-full">Submit Complaint</button>

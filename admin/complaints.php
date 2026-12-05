@@ -1,18 +1,29 @@
 <?php
 require '../includes/admin-auth.php';
+require '../includes/csrf.php';
 require '../config/db.php';
 
 $success = '';
+$error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $id = (int) $_POST['id'];
-    $status = $_POST['status'];
-    $assigned_to = trim($_POST['assigned_to']);
-    $resolved_at = ($status === 'resolved') ? date('Y-m-d H:i:s') : null;
+    // Reject the request before doing any work if the CSRF token is wrong
+    csrf_verify();
 
-    $stmt = $pdo->prepare("UPDATE complaints SET status = ?, assigned_to = ?, resolved_at = ? WHERE id = ?");
-    $stmt->execute([$status, $assigned_to, $resolved_at, $id]);
-    $success = "Complaint updated.";
+    $id = (int) $_POST['id'];
+    $status = $_POST['status'] ?? '';
+    $assigned_to = trim($_POST['assigned_to'] ?? '');
+
+    // A dropdown does not limit what an attacker can send, so check on the server
+    if (!in_array($status, ['pending', 'in_progress', 'resolved'], true)) {
+        $error = "Invalid status.";
+    } else {
+        $resolved_at = ($status === 'resolved') ? date('Y-m-d H:i:s') : null;
+
+        $stmt = $pdo->prepare("UPDATE complaints SET status = ?, assigned_to = ?, resolved_at = ? WHERE id = ?");
+        $stmt->execute([$status, $assigned_to, $resolved_at, $id]);
+        $success = "Complaint updated.";
+    }
 }
 
 $complaints = $pdo->query("
@@ -34,6 +45,9 @@ require '../includes/admin-header.php';
 
     <?php if ($success): ?>
         <div class="bg-green-100 text-green-700 p-3 rounded mb-4"><?= htmlspecialchars($success) ?></div>
+    <?php endif; ?>
+    <?php if ($error): ?>
+        <div class="bg-red-100 text-red-700 p-3 rounded mb-4"><?= htmlspecialchars($error) ?></div>
     <?php endif; ?>
 
     <div class="space-y-4">
@@ -58,7 +72,8 @@ require '../includes/admin-header.php';
                 <p class="text-gray-700 dark:text-gray-300 mb-4"><?= htmlspecialchars($c['description']) ?></p>
 
                 <form method="POST" class="flex gap-3 items-end">
-                    <input type="hidden" name="id" value="<?= $c['id'] ?>">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
 
                     <div class="flex-1">
                         <label class="text-xs text-gray-500 dark:text-gray-400">Assign to</label>
