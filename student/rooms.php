@@ -1,20 +1,30 @@
 <?php
 require '../includes/student-auth.php';
+require '../includes/csrf.php';
 require '../config/db.php';
 
 $error = '';
 $success = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $requested_room_id = (int) $_POST['requested_room_id'];
-    $reason = trim($_POST['reason']);
+    // Reject the request before doing any work if the CSRF token is wrong
+    csrf_verify();
+
+    $requested_room_id = (int) ($_POST['requested_room_id'] ?? 0);
+    $reason = trim($_POST['reason'] ?? '');
 
     $stmt = $pdo->prepare("SELECT current_room_id FROM students WHERE id = ?");
     $stmt->execute([$_SESSION['student_id']]);
     $current_room_id = $stmt->fetchColumn();
 
+    $stmt = $pdo->prepare("SELECT id FROM rooms WHERE id = ?");
+    $stmt->execute([$requested_room_id]);
+    $roomExists = $stmt->fetch();
+
     if (!$current_room_id) {
         $error = "You need to be allocated a room before requesting a change.";
+    } elseif (!$roomExists) {
+        $error = "Please select a valid room.";
     } elseif ($current_room_id == $requested_room_id) {
         $error = "You're already in this room.";
     } else {
@@ -89,11 +99,12 @@ require '../includes/student-header.php';
     <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow">
         <h2 class="text-lg font-semibold mb-4 dark:text-white">Request Room Change</h2>
         <form method="POST" class="space-y-4">
+            <?= csrf_field() ?>
             <select name="requested_room_id" required class="w-full border dark:border-gray-600 dark:bg-gray-700 dark:text-white p-2 rounded">
                 <option value="">Select a room</option>
                 <?php foreach ($allRooms as $r): ?>
                     <?php if ($r['id'] != $currentRoom['id'] && $r['occupied_count'] < $r['capacity']): ?>
-                        <option value="<?= $r['id'] ?>">
+                        <option value="<?= (int) $r['id'] ?>">
                             <?= htmlspecialchars($r['room_number']) ?> - Block <?= htmlspecialchars($r['block']) ?>
                             (<?= $r['occupied_count'] ?>/<?= $r['capacity'] ?>)
                         </option>

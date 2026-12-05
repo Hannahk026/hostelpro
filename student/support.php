@@ -1,15 +1,25 @@
 <?php
 require '../includes/student-auth.php';
+require '../includes/csrf.php';
 require '../config/db.php';
 require '../config/support-config.php';
 
 $whatsappNumber = WHATSAPP_NUMBER;
 
 $success = '';
+$error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $message = trim($_POST['message']);
-    if (!empty($message)) {
+    // Reject the request before doing any work if the CSRF token is wrong
+    csrf_verify();
+
+    $message = trim($_POST['message'] ?? '');
+
+    if ($message === '') {
+        $error = "Please type a message.";
+    } elseif (mb_strlen($message) > 1000) {
+        $error = "Your message is too long (maximum 1000 characters).";
+    } else {
         $stmt = $pdo->prepare("INSERT INTO support_requests (student_id, message, channel) VALUES (?, ?, 'in_app')");
         $stmt->execute([$_SESSION['student_id'], $message]);
         $success = "Support request submitted. Our team will get back to you.";
@@ -32,6 +42,7 @@ require '../includes/student-header.php';
         <p class="text-gray-500 dark:text-gray-400 text-sm mb-4">Get instant help from our support team.</p>
         <a href="https://wa.me/<?= htmlspecialchars($whatsappNumber) ?>?text=Hi%2C%20I%20need%20help%20with%20HostelPro"
            target="_blank"
+           rel="noopener noreferrer"
            class="inline-block bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">
             Open WhatsApp Chat
         </a>
@@ -40,11 +51,15 @@ require '../includes/student-header.php';
     <?php if ($success): ?>
         <div class="bg-green-100 text-green-700 p-3 rounded"><?= htmlspecialchars($success) ?></div>
     <?php endif; ?>
+    <?php if ($error): ?>
+        <div class="bg-red-100 text-red-700 p-3 rounded"><?= htmlspecialchars($error) ?></div>
+    <?php endif; ?>
 
     <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow">
         <h2 class="text-lg font-semibold mb-4 dark:text-white">Send a Support Message</h2>
         <form method="POST" class="space-y-4">
-            <textarea name="message" placeholder="How can we help?" required rows="4" class="w-full border dark:border-gray-600 dark:bg-gray-700 dark:text-white p-2 rounded"></textarea>
+            <?= csrf_field() ?>
+            <textarea name="message" placeholder="How can we help?" required rows="4" maxlength="1000" class="w-full border dark:border-gray-600 dark:bg-gray-700 dark:text-white p-2 rounded"></textarea>
             <button type="submit" class="bg-blue-600 text-white p-2 rounded hover:bg-blue-700 w-full">Send</button>
         </form>
     </div>
