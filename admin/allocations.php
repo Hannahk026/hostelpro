@@ -1,77 +1,101 @@
 <?php
 require '../includes/admin-auth.php';
+require '../includes/csrf.php';
 require '../config/db.php';
 
 $error = '';
 $success = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'allocate') {
-    $student_id = (int) $_POST['student_id'];
-    $room_id = (int) $_POST['room_id'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Reject the request before doing any work if the CSRF token is wrong
+    csrf_verify();
 
-    try {
-        $pdo->beginTransaction();
+    $action = $_POST['action'] ?? '';
 
-        $stmt = $pdo->prepare("SELECT capacity, occupied_count FROM rooms WHERE id = ? FOR UPDATE");
-        $stmt->execute([$room_id]);
-        $room = $stmt->fetch();
+    if ($action === 'allocate') {
+        $student_id = (int) $_POST['student_id'];
+        $room_id = (int) $_POST['room_id'];
 
-        if (!$room || $room['occupied_count'] >= $room['capacity']) {
-            throw new Exception("Room is no longer available.");
+        try {
+            $pdo->beginTransaction();
+
+            // Lock the student's row and make sure they exist and have no room yet
+            $stmt = $pdo->prepare("SELECT current_room_id FROM students WHERE id = ? FOR UPDATE");
+            $stmt->execute([$student_id]);
+            $student = $stmt->fetch();
+
+            if (!$student) {
+                throw new Exception("Student not found.");
+            }
+            if ($student['current_room_id']) {
+                throw new Exception("This student already has a room.");
+            }
+
+            $stmt = $pdo->prepare("SELECT capacity, occupied_count FROM rooms WHERE id = ? FOR UPDATE");
+            $stmt->execute([$room_id]);
+            $room = $stmt->fetch();
+
+            if (!$room || $room['occupied_count'] >= $room['capacity']) {
+                throw new Exception("Room is no longer available.");
+            }
+
+            $stmt = $pdo->prepare("INSERT INTO allocations (student_id, room_id, allocated_date, status) VALUES (?, ?, CURDATE(), 'active')");
+            $stmt->execute([$student_id, $room_id]);
+
+            $stmt = $pdo->prepare("UPDATE students SET current_room_id = ? WHERE id = ?");
+            $stmt->execute([$room_id, $student_id]);
+
+            $newCount = $room['occupied_count'] + 1;
+            $newStatus = ($newCount >= $room['capacity']) ? 'full' : 'available';
+            $stmt = $pdo->prepare("UPDATE rooms SET occupied_count = ?, status = ? WHERE id = ?");
+            $stmt->execute([$newCount, $newStatus, $room_id]);
+
+            $pdo->commit();
+            $success = "Student allocated successfully.";
+        } catch (Exception $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $error = $e->getMessage();
         }
-
-        $stmt = $pdo->prepare("INSERT INTO allocations (student_id, room_id, allocated_date, status) VALUES (?, ?, CURDATE(), 'active')");
-        $stmt->execute([$student_id, $room_id]);
-
-        $stmt = $pdo->prepare("UPDATE students SET current_room_id = ? WHERE id = ?");
-        $stmt->execute([$room_id, $student_id]);
-
-        $newCount = $room['occupied_count'] + 1;
-        $newStatus = ($newCount >= $room['capacity']) ? 'full' : 'available';
-        $stmt = $pdo->prepare("UPDATE rooms SET occupied_count = ?, status = ? WHERE id = ?");
-        $stmt->execute([$newCount, $newStatus, $room_id]);
-
-        $pdo->commit();
-        $success = "Student allocated successfully.";
-    } catch (Exception $e) {
-        $pdo->rollBack();
-        $error = $e->getMessage();
     }
-}
 
-if (isset($_GET['vacate'])) {
-    $allocation_id = (int) $_GET['vacate'];
+    if ($action === 'vacate') {
+        $allocation_id = (int) $_POST['allocation_id'];
 
-    try {
-        $pdo->beginTransaction();
+        try {
+            $pdo->beginTransaction();
 
-        $stmt = $pdo->prepare("SELECT * FROM allocations WHERE id = ? AND status = 'active'");
-        $stmt->execute([$allocation_id]);
-        $allocation = $stmt->fetch();
+            $stmt = $pdo->prepare("SELECT * FROM allocations WHERE id = ? AND status = 'active'");
+            $stmt->execute([$allocation_id]);
+            $allocation = $stmt->fetch();
 
-        if (!$allocation) {
-            throw new Exception("Allocation not found or already vacated.");
+            if (!$allocation) {
+                throw new Exception("Allocation not found or already vacated.");
+            }
+
+            $stmt = $pdo->prepare("UPDATE allocations SET status = 'vacated', vacated_date = CURDATE() WHERE id = ?");
+            $stmt->execute([$allocation_id]);
+
+            $stmt = $pdo->prepare("UPDATE students SET current_room_id = NULL WHERE id = ?");
+            $stmt->execute([$allocation['student_id']]);
+
+            $stmt = $pdo->prepare("SELECT capacity, occupied_count FROM rooms WHERE id = ? FOR UPDATE");
+            $stmt->execute([$allocation['room_id']]);
+            $room = $stmt->fetch();
+
+            $newCount = max(0, $room['occupied_count'] - 1);
+            $stmt = $pdo->prepare("UPDATE rooms SET occupied_count = ?, status = 'available' WHERE id = ?");
+            $stmt->execute([$newCount, $allocation['room_id']]);
+
+            $pdo->commit();
+            $success = "Student vacated successfully.";
+        } catch (Exception $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $error = $e->getMessage();
         }
-
-        $stmt = $pdo->prepare("UPDATE allocations SET status = 'vacated', vacated_date = CURDATE() WHERE id = ?");
-        $stmt->execute([$allocation_id]);
-
-        $stmt = $pdo->prepare("UPDATE students SET current_room_id = NULL WHERE id = ?");
-        $stmt->execute([$allocation['student_id']]);
-
-        $stmt = $pdo->prepare("SELECT capacity, occupied_count FROM rooms WHERE id = ? FOR UPDATE");
-        $stmt->execute([$allocation['room_id']]);
-        $room = $stmt->fetch();
-
-        $newCount = max(0, $room['occupied_count'] - 1);
-        $stmt = $pdo->prepare("UPDATE rooms SET occupied_count = ?, status = 'available' WHERE id = ?");
-        $stmt->execute([$newCount, $allocation['room_id']]);
-
-        $pdo->commit();
-        $success = "Student vacated successfully.";
-    } catch (Exception $e) {
-        $pdo->rollBack();
-        $error = $e->getMessage();
     }
 }
 
@@ -105,12 +129,13 @@ require '../includes/admin-header.php';
     <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow mb-8">
         <h2 class="text-lg font-semibold mb-4 dark:text-white">Allocate Student to Room</h2>
         <form method="POST" class="grid grid-cols-3 gap-4">
+            <?= csrf_field() ?>
             <input type="hidden" name="action" value="allocate">
 
             <select name="student_id" required class="border dark:border-gray-600 dark:bg-gray-700 dark:text-white p-2 rounded">
                 <option value="">Select Student</option>
                 <?php foreach ($unallocatedStudents as $s): ?>
-                    <option value="<?= $s['id'] ?>">
+                    <option value="<?= (int) $s['id'] ?>">
                         <?= htmlspecialchars($s['full_name']) ?> (<?= htmlspecialchars($s['matric_number']) ?>)
                     </option>
                 <?php endforeach; ?>
@@ -119,7 +144,7 @@ require '../includes/admin-header.php';
             <select name="room_id" required class="border dark:border-gray-600 dark:bg-gray-700 dark:text-white p-2 rounded">
                 <option value="">Select Room</option>
                 <?php foreach ($availableRooms as $r): ?>
-                    <option value="<?= $r['id'] ?>">
+                    <option value="<?= (int) $r['id'] ?>">
                         <?= htmlspecialchars($r['room_number']) ?> - Block <?= htmlspecialchars($r['block']) ?>
                         (<?= $r['occupied_count'] ?>/<?= $r['capacity'] ?>)
                     </option>
@@ -163,9 +188,12 @@ require '../includes/admin-header.php';
                         </td>
                         <td class="p-3">
                             <?php if ($a['status'] === 'active'): ?>
-                                <a href="?vacate=<?= $a['id'] ?>"
-                                   onclick="return confirm('Vacate this student?')"
-                                   class="text-red-600 hover:underline">Vacate</a>
+                                <form method="POST" class="inline" onsubmit="return confirm('Vacate this student?')">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="action" value="vacate">
+                                    <input type="hidden" name="allocation_id" value="<?= (int) $a['id'] ?>">
+                                    <button type="submit" class="text-red-600 hover:underline">Vacate</button>
+                                </form>
                             <?php else: ?>
                                 <span class="text-gray-400">—</span>
                             <?php endif; ?>
