@@ -20,16 +20,24 @@ if (isset($_GET['reference'])) {
 
     $result = json_decode($response, true);
 
-    if ($result && $result['status'] === true && $result['data']['status'] === 'success') {
-        $stmt = $pdo->prepare("SELECT id FROM payments WHERE transaction_ref = ?");
-        $stmt->execute([$reference]);
+    if ($result && ($result['status'] ?? false) === true && ($result['data']['status'] ?? '') === 'success') {
+        // The payment must have been made with THIS student's login email,
+        // otherwise anyone who knew a reference could claim someone else's payment.
+        $paidEmail = $result['data']['customer']['email'] ?? '';
 
-        if (!$stmt->fetch()) {
-            $amount = $result['data']['amount'] / 100;
-            $stmt = $pdo->prepare("INSERT INTO payments (student_id, amount, purpose, transaction_ref, status) VALUES (?, ?, ?, ?, 'completed')");
-            $stmt->execute([$_SESSION['student_id'], $amount, 'Hostel Fee', $reference]);
+        if (strcasecmp($paidEmail, $_SESSION['email']) !== 0) {
+            $error = "This payment does not belong to your account.";
+        } else {
+            $stmt = $pdo->prepare("SELECT id FROM payments WHERE transaction_ref = ?");
+            $stmt->execute([$reference]);
+
+            if (!$stmt->fetch()) {
+                $amount = $result['data']['amount'] / 100;
+                $stmt = $pdo->prepare("INSERT INTO payments (student_id, amount, purpose, transaction_ref, status) VALUES (?, ?, ?, ?, 'completed')");
+                $stmt->execute([$_SESSION['student_id'], $amount, 'Hostel Fee', $reference]);
+            }
+            $success = "Payment successful and verified!";
         }
-        $success = "Payment successful and verified!";
     } else {
         $error = "Payment verification failed.";
     }
@@ -106,12 +114,12 @@ require '../includes/student-header.php';
         }
 
         const handler = PaystackPop.setup({
-            key: '<?= PAYSTACK_PUBLIC_KEY ?>',
-            email: '<?= htmlspecialchars($_SESSION['email']) ?>',
+            key: <?= json_encode(PAYSTACK_PUBLIC_KEY, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>,
+            email: <?= json_encode($_SESSION['email'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>,
             amount: amount * 100,
             currency: 'NGN',
             callback: function(response) {
-                window.location.href = 'payments.php?reference=' + response.reference;
+                window.location.href = 'payments.php?reference=' + encodeURIComponent(response.reference);
             },
             onClose: function() {
                 alert('Payment window closed.');
