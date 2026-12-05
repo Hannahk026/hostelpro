@@ -27,6 +27,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $role = $submittedRole;
             $heading = $role === 'admin' ? 'Admin Login to HostelPro' : 'Student Login to HostelPro';
         } else {
+            // Issue a brand-new session ID now that the user is authenticated,
+            // and delete the old one. This prevents session fixation.
+            session_regenerate_id(true);
+
             $_SESSION['user_id'] = $user['id'];
             $_SESSION['role'] = $user['role'];
             $_SESSION['email'] = $user['email'];
