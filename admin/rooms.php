@@ -1,52 +1,60 @@
 <?php
 require '../includes/admin-auth.php';
+require '../includes/csrf.php';
 require '../config/db.php';
 
 $error = '';
 $success = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'add') {
-    $room_number = trim($_POST['room_number']);
-    $block = trim($_POST['block']);
-    $capacity = (int) $_POST['capacity'];
-    $price = (float) $_POST['price'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Reject the request before doing any work if the CSRF token is wrong
+    csrf_verify();
 
-    $stmt = $pdo->prepare("SELECT id FROM rooms WHERE room_number = ?");
-    $stmt->execute([$room_number]);
+    $action = $_POST['action'] ?? '';
 
-    if ($stmt->fetch()) {
-        $error = "Room number already exists.";
-    } else {
-        $stmt = $pdo->prepare("INSERT INTO rooms (room_number, block, capacity, price) VALUES (?, ?, ?, ?)");
-        $stmt->execute([$room_number, $block, $capacity, $price]);
-        $success = "Room added successfully.";
+    if ($action === 'add') {
+        $room_number = trim($_POST['room_number']);
+        $block = trim($_POST['block']);
+        $capacity = (int) $_POST['capacity'];
+        $price = (float) $_POST['price'];
+
+        $stmt = $pdo->prepare("SELECT id FROM rooms WHERE room_number = ?");
+        $stmt->execute([$room_number]);
+
+        if ($stmt->fetch()) {
+            $error = "Room number already exists.";
+        } else {
+            $stmt = $pdo->prepare("INSERT INTO rooms (room_number, block, capacity, price) VALUES (?, ?, ?, ?)");
+            $stmt->execute([$room_number, $block, $capacity, $price]);
+            $success = "Room added successfully.";
+        }
     }
-}
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'edit') {
-    $id = (int) $_POST['id'];
-    $room_number = trim($_POST['room_number']);
-    $block = trim($_POST['block']);
-    $capacity = (int) $_POST['capacity'];
-    $price = (float) $_POST['price'];
+    if ($action === 'edit') {
+        $id = (int) $_POST['id'];
+        $room_number = trim($_POST['room_number']);
+        $block = trim($_POST['block']);
+        $capacity = (int) $_POST['capacity'];
+        $price = (float) $_POST['price'];
 
-    $stmt = $pdo->prepare("UPDATE rooms SET room_number = ?, block = ?, capacity = ?, price = ? WHERE id = ?");
-    $stmt->execute([$room_number, $block, $capacity, $price, $id]);
-    $success = "Room updated successfully.";
-}
+        $stmt = $pdo->prepare("UPDATE rooms SET room_number = ?, block = ?, capacity = ?, price = ? WHERE id = ?");
+        $stmt->execute([$room_number, $block, $capacity, $price, $id]);
+        $success = "Room updated successfully.";
+    }
 
-if (isset($_GET['delete'])) {
-    $id = (int) $_GET['delete'];
+    if ($action === 'delete') {
+        $id = (int) $_POST['id'];
 
-    $stmt = $pdo->prepare("SELECT id FROM allocations WHERE room_id = ? AND status = 'active'");
-    $stmt->execute([$id]);
-
-    if ($stmt->fetch()) {
-        $error = "Cannot delete room with active allocations. Vacate students first.";
-    } else {
-        $stmt = $pdo->prepare("DELETE FROM rooms WHERE id = ?");
+        $stmt = $pdo->prepare("SELECT id FROM allocations WHERE room_id = ? AND status = 'active'");
         $stmt->execute([$id]);
-        $success = "Room deleted.";
+
+        if ($stmt->fetch()) {
+            $error = "Cannot delete room with active allocations. Vacate students first.";
+        } else {
+            $stmt = $pdo->prepare("DELETE FROM rooms WHERE id = ?");
+            $stmt->execute([$id]);
+            $success = "Room deleted.";
+        }
     }
 }
 
@@ -79,9 +87,10 @@ require '../includes/admin-header.php';
             <?= $editingRoom ? 'Edit Room' : 'Add New Room' ?>
         </h2>
         <form method="POST" class="grid grid-cols-2 gap-4">
+            <?= csrf_field() ?>
             <input type="hidden" name="action" value="<?= $editingRoom ? 'edit' : 'add' ?>">
             <?php if ($editingRoom): ?>
-                <input type="hidden" name="id" value="<?= $editingRoom['id'] ?>">
+                <input type="hidden" name="id" value="<?= (int) $editingRoom['id'] ?>">
             <?php endif; ?>
 
             <input type="text" name="room_number" placeholder="Room Number"
@@ -134,11 +143,16 @@ require '../includes/admin-header.php';
                                 <?= htmlspecialchars($room['status']) ?>
                             </span>
                         </td>
-                        <td class="p-3 space-x-2">
-                            <a href="?edit=<?= $room['id'] ?>" class="text-blue-600 hover:underline">Edit</a>
-                            <a href="?delete=<?= $room['id'] ?>"
-                               onclick="return confirm('Delete this room?')"
-                               class="text-red-600 hover:underline">Delete</a>
+                        <td class="p-3">
+                            <div class="flex items-center gap-3">
+                                <a href="?edit=<?= (int) $room['id'] ?>" class="text-blue-600 hover:underline">Edit</a>
+                                <form method="POST" class="inline" onsubmit="return confirm('Delete this room?')">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="action" value="delete">
+                                    <input type="hidden" name="id" value="<?= (int) $room['id'] ?>">
+                                    <button type="submit" class="text-red-600 hover:underline">Delete</button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                 <?php endforeach; ?>
