@@ -1,14 +1,20 @@
 <?php
 require '../includes/admin-auth.php';
+require '../includes/csrf.php';
 require '../config/db.php';
 
 $success = '';
 
-if (isset($_GET['close'])) {
-    $id = (int) $_GET['close'];
-    $stmt = $pdo->prepare("UPDATE support_requests SET status = 'closed' WHERE id = ?");
-    $stmt->execute([$id]);
-    $success = "Marked as closed.";
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Reject the request before doing any work if the CSRF token is wrong
+    csrf_verify();
+
+    if (($_POST['action'] ?? '') === 'close') {
+        $id = (int) ($_POST['request_id'] ?? 0);
+        $stmt = $pdo->prepare("UPDATE support_requests SET status = 'closed' WHERE id = ?");
+        $stmt->execute([$id]);
+        $success = "Marked as closed.";
+    }
 }
 
 $requests = $pdo->query("
@@ -43,7 +49,12 @@ require '../includes/admin-header.php';
                     </span>
                     <?php if ($r['status'] === 'open'): ?>
                         <div class="mt-2">
-                            <a href="?close=<?= $r['id'] ?>" class="text-blue-600 hover:underline text-sm">Mark Closed</a>
+                            <form method="POST" class="inline">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="action" value="close">
+                                <input type="hidden" name="request_id" value="<?= (int) $r['id'] ?>">
+                                <button type="submit" class="text-blue-600 hover:underline text-sm">Mark Closed</button>
+                            </form>
                         </div>
                     <?php endif; ?>
                 </div>
