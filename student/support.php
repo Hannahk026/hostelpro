@@ -1,8 +1,9 @@
 <?php
 require '../includes/student-auth.php';
 require '../config/db.php';
+require '../config/support-config.php';
 
-$whatsappNumber = '2349066914206';
+$whatsappNumber = WHATSAPP_NUMBER;
 
 $success = '';
 
@@ -29,7 +30,7 @@ require '../includes/student-header.php';
     <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow">
         <h2 class="text-lg font-semibold mb-2 dark:text-white">Chat with us on WhatsApp</h2>
         <p class="text-gray-500 dark:text-gray-400 text-sm mb-4">Get instant help from our support team.</p>
-        <a href="https://wa.me/<?= $whatsappNumber ?>?text=Hi%2C%20I%20need%20help%20with%20HostelPro"
+        <a href="https://wa.me/<?= htmlspecialchars($whatsappNumber) ?>?text=Hi%2C%20I%20need%20help%20with%20HostelPro"
            target="_blank"
            class="inline-block bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">
             Open WhatsApp Chat
