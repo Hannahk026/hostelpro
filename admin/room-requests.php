@@ -1,68 +1,72 @@
 <?php
 require '../includes/admin-auth.php';
+require '../includes/csrf.php';
 require '../config/db.php';
 
 $error = '';
 $success = '';
 
-if (isset($_GET['approve'])) {
-    $request_id = (int) $_GET['approve'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Reject the request before doing any work if the CSRF token is wrong
+    csrf_verify();
 
-    try {
-        $pdo->beginTransaction();
+    $action = $_POST['action'] ?? '';
+    $request_id = (int) ($_POST['request_id'] ?? 0);
 
-        $stmt = $pdo->prepare("SELECT * FROM room_change_requests WHERE id = ? AND status = 'pending'");
-        $stmt->execute([$request_id]);
-        $request = $stmt->fetch();
+    if ($action === 'approve') {
+        try {
+            $pdo->beginTransaction();
 
-        if (!$request) {
-            throw new Exception("Request not found or already handled.");
+            $stmt = $pdo->prepare("SELECT * FROM room_change_requests WHERE id = ? AND status = 'pending'");
+            $stmt->execute([$request_id]);
+            $request = $stmt->fetch();
+
+            if (!$request) {
+                throw new Exception("Request not found or already handled.");
+            }
+
+            $stmt = $pdo->prepare("SELECT capacity, occupied_count FROM rooms WHERE id = ? FOR UPDATE");
+            $stmt->execute([$request['requested_room_id']]);
+            $newRoom = $stmt->fetch();
+
+            if ($newRoom['occupied_count'] >= $newRoom['capacity']) {
+                throw new Exception("Requested room is now full.");
+            }
+
+            $stmt = $pdo->prepare("UPDATE allocations SET status = 'vacated', vacated_date = CURDATE() WHERE student_id = ? AND room_id = ? AND status = 'active'");
+            $stmt->execute([$request['student_id'], $request['current_room_id']]);
+
+            $stmt = $pdo->prepare("SELECT occupied_count FROM rooms WHERE id = ?");
+            $stmt->execute([$request['current_room_id']]);
+            $oldCount = max(0, $stmt->fetchColumn() - 1);
+            $stmt = $pdo->prepare("UPDATE rooms SET occupied_count = ?, status = 'available' WHERE id = ?");
+            $stmt->execute([$oldCount, $request['current_room_id']]);
+
+            $stmt = $pdo->prepare("INSERT INTO allocations (student_id, room_id, allocated_date, status) VALUES (?, ?, CURDATE(), 'active')");
+            $stmt->execute([$request['student_id'], $request['requested_room_id']]);
+
+            $stmt = $pdo->prepare("UPDATE students SET current_room_id = ? WHERE id = ?");
+            $stmt->execute([$request['requested_room_id'], $request['student_id']]);
+
+            $newCount = $newRoom['occupied_count'] + 1;
+            $newStatus = ($newCount >= $newRoom['capacity']) ? 'full' : 'available';
+            $stmt = $pdo->prepare("UPDATE rooms SET occupied_count = ?, status = ? WHERE id = ?");
+            $stmt->execute([$newCount, $newStatus, $request['requested_room_id']]);
+
+            $stmt = $pdo->prepare("UPDATE room_change_requests SET status = 'approved', resolved_at = NOW() WHERE id = ?");
+            $stmt->execute([$request_id]);
+
+            $pdo->commit();
+            $success = "Room change approved and processed.";
+        } catch (Exception $e) {
+            $pdo->rollBack();
+            $error = $e->getMessage();
         }
-
-        $stmt = $pdo->prepare("SELECT capacity, occupied_count FROM rooms WHERE id = ? FOR UPDATE");
-        $stmt->execute([$request['requested_room_id']]);
-        $newRoom = $stmt->fetch();
-
-        if ($newRoom['occupied_count'] >= $newRoom['capacity']) {
-            throw new Exception("Requested room is now full.");
-        }
-
-        $stmt = $pdo->prepare("UPDATE allocations SET status = 'vacated', vacated_date = CURDATE() WHERE student_id = ? AND room_id = ? AND status = 'active'");
-        $stmt->execute([$request['student_id'], $request['current_room_id']]);
-
-        $stmt = $pdo->prepare("SELECT occupied_count FROM rooms WHERE id = ?");
-        $stmt->execute([$request['current_room_id']]);
-        $oldCount = max(0, $stmt->fetchColumn() - 1);
-        $stmt = $pdo->prepare("UPDATE rooms SET occupied_count = ?, status = 'available' WHERE id = ?");
-        $stmt->execute([$oldCount, $request['current_room_id']]);
-
-        $stmt = $pdo->prepare("INSERT INTO allocations (student_id, room_id, allocated_date, status) VALUES (?, ?, CURDATE(), 'active')");
-        $stmt->execute([$request['student_id'], $request['requested_room_id']]);
-
-        $stmt = $pdo->prepare("UPDATE students SET current_room_id = ? WHERE id = ?");
-        $stmt->execute([$request['requested_room_id'], $request['student_id']]);
-
-        $newCount = $newRoom['occupied_count'] + 1;
-        $newStatus = ($newCount >= $newRoom['capacity']) ? 'full' : 'available';
-        $stmt = $pdo->prepare("UPDATE rooms SET occupied_count = ?, status = ? WHERE id = ?");
-        $stmt->execute([$newCount, $newStatus, $request['requested_room_id']]);
-
-        $stmt = $pdo->prepare("UPDATE room_change_requests SET status = 'approved', resolved_at = NOW() WHERE id = ?");
+    } elseif ($action === 'reject') {
+        $stmt = $pdo->prepare("UPDATE room_change_requests SET status = 'rejected', resolved_at = NOW() WHERE id = ? AND status = 'pending'");
         $stmt->execute([$request_id]);
-
-        $pdo->commit();
-        $success = "Room change approved and processed.";
-    } catch (Exception $e) {
-        $pdo->rollBack();
-        $error = $e->getMessage();
+        $success = "Request rejected.";
     }
-}
-
-if (isset($_GET['reject'])) {
-    $request_id = (int) $_GET['reject'];
-    $stmt = $pdo->prepare("UPDATE room_change_requests SET status = 'rejected', resolved_at = NOW() WHERE id = ? AND status = 'pending'");
-    $stmt->execute([$request_id]);
-    $success = "Request rejected.";
 }
 
 $requests = $pdo->query("
@@ -109,9 +113,19 @@ require '../includes/admin-header.php';
                         <?= htmlspecialchars($r['status']) ?>
                     </span>
                     <?php if ($r['status'] === 'pending'): ?>
-                        <div class="mt-2 space-x-3">
-                            <a href="?approve=<?= $r['id'] ?>" class="text-green-600 hover:underline text-sm">Approve</a>
-                            <a href="?reject=<?= $r['id'] ?>" class="text-red-600 hover:underline text-sm">Reject</a>
+                        <div class="mt-2 flex justify-end gap-3">
+                            <form method="POST" class="inline">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="action" value="approve">
+                                <input type="hidden" name="request_id" value="<?= (int) $r['id'] ?>">
+                                <button type="submit" class="text-green-600 hover:underline text-sm">Approve</button>
+                            </form>
+                            <form method="POST" class="inline">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="action" value="reject">
+                                <input type="hidden" name="request_id" value="<?= (int) $r['id'] ?>">
+                                <button type="submit" class="text-red-600 hover:underline text-sm">Reject</button>
+                            </form>
                         </div>
                     <?php endif; ?>
                 </div>
