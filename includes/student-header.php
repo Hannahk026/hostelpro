@@ -42,6 +42,7 @@
                 <a href="payments.php" class="block px-4 py-3 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">Payments</a>
                 <a href="complaints.php" class="block px-4 py-3 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">Complaints</a>
                 <a href="support.php" class="block px-4 py-3 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">Support</a>
+                <a href="profile.php" class="block px-4 py-3 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">Profile</a>
                 <div class="border-t border-gray-100 dark:border-gray-700"></div>
                 <a href="../auth/logout.php" class="block px-4 py-3 text-sm text-red-600 dark:text-red-400 hover:bg-gray-50 dark:hover:bg-gray-700">Logout</a>
             </div>

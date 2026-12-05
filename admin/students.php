@@ -1,52 +1,66 @@
 <?php
 require '../includes/admin-auth.php';
+require '../includes/csrf.php';
 require '../config/db.php';
 
 $error = '';
 $success = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'edit') {
-    $id = (int) $_POST['id'];
-    $full_name = trim($_POST['full_name']);
-    $phone = trim($_POST['phone']);
-    $matric_number = trim($_POST['matric_number']);
-    $department = trim($_POST['department']);
-    $level = trim($_POST['level']);
-    $status = $_POST['status'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Reject the request before doing any work if the CSRF token is wrong
+    csrf_verify();
 
-    $stmt = $pdo->prepare("UPDATE students SET full_name = ?, phone = ?, matric_number = ?, department = ?, level = ?, status = ? WHERE id = ?");
-    $stmt->execute([$full_name, $phone, $matric_number, $department, $level, $status, $id]);
-    $success = "Student updated successfully.";
-}
+    $action = $_POST['action'] ?? '';
 
-if (isset($_GET['delete'])) {
-    $id = (int) $_GET['delete'];
+    if ($action === 'edit') {
+        $id = (int) $_POST['id'];
+        $full_name = trim($_POST['full_name']);
+        $phone = trim($_POST['phone']);
+        $matric_number = trim($_POST['matric_number']);
+        $department = trim($_POST['department']);
+        $level = trim($_POST['level']);
+        $status = $_POST['status'];
 
-    $stmt = $pdo->prepare("SELECT current_room_id FROM students WHERE id = ?");
-    $stmt->execute([$id]);
-    $student = $stmt->fetch();
+        $stmt = $pdo->prepare("UPDATE students SET full_name = ?, phone = ?, matric_number = ?, department = ?, level = ?, status = ? WHERE id = ?");
+        $stmt->execute([$full_name, $phone, $matric_number, $department, $level, $status, $id]);
+        $success = "Student updated successfully.";
+    }
 
-    if ($student && $student['current_room_id']) {
-        $error = "Cannot delete student with an active room allocation. Vacate them first.";
-    } else {
-        try {
-            $pdo->beginTransaction();
+    if ($action === 'delete') {
+        $id = (int) $_POST['id'];
 
-            $stmt = $pdo->prepare("SELECT user_id FROM students WHERE id = ?");
-            $stmt->execute([$id]);
-            $row = $stmt->fetch();
+        $stmt = $pdo->prepare("SELECT current_room_id FROM students WHERE id = ?");
+        $stmt->execute([$id]);
+        $student = $stmt->fetch();
 
-            $stmt = $pdo->prepare("DELETE FROM students WHERE id = ?");
-            $stmt->execute([$id]);
+        if ($student && $student['current_room_id']) {
+            $error = "Cannot delete student with an active room allocation. Vacate them first.";
+        } else {
+            try {
+                $pdo->beginTransaction();
 
-            $stmt = $pdo->prepare("DELETE FROM users WHERE id = ?");
-            $stmt->execute([$row['user_id']]);
+                $stmt = $pdo->prepare("SELECT user_id FROM students WHERE id = ?");
+                $stmt->execute([$id]);
+                $row = $stmt->fetch();
 
-            $pdo->commit();
-            $success = "Student deleted successfully.";
-        } catch (Exception $e) {
-            $pdo->rollBack();
-            $error = "Failed to delete student.";
+                if (!$row) {
+                    throw new Exception("Student not found.");
+                }
+
+                $stmt = $pdo->prepare("DELETE FROM students WHERE id = ?");
+                $stmt->execute([$id]);
+
+                $stmt = $pdo->prepare("DELETE FROM users WHERE id = ?");
+                $stmt->execute([$row['user_id']]);
+
+                $pdo->commit();
+                $success = "Student deleted successfully.";
+            } catch (Exception $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                $error = "Failed to delete student.";
+            }
         }
     }
 }
@@ -84,8 +98,9 @@ require '../includes/admin-header.php';
     <div class="bg-white dark:bg-gray-800 p-6 rounded-lg shadow mb-8">
         <h2 class="text-lg font-semibold mb-4 dark:text-white">Edit Student</h2>
         <form method="POST" class="grid grid-cols-2 gap-4">
+            <?= csrf_field() ?>
             <input type="hidden" name="action" value="edit">
-            <input type="hidden" name="id" value="<?= $editingStudent['id'] ?>">
+            <input type="hidden" name="id" value="<?= (int) $editingStudent['id'] ?>">
 
             <input type="text" name="full_name" placeholder="Full Name"
                 value="<?= htmlspecialchars($editingStudent['full_name']) ?>" required class="border dark:border-gray-600 dark:bg-gray-700 dark:text-white p-2 rounded">
@@ -142,11 +157,16 @@ require '../includes/admin-header.php';
                                 <?= htmlspecialchars($s['status']) ?>
                             </span>
                         </td>
-                        <td class="p-3 space-x-2">
-                            <a href="?edit=<?= $s['id'] ?>" class="text-blue-600 hover:underline">Edit</a>
-                            <a href="?delete=<?= $s['id'] ?>"
-                               onclick="return confirm('Delete this student? This cannot be undone.')"
-                               class="text-red-600 hover:underline">Delete</a>
+                        <td class="p-3">
+                            <div class="flex items-center gap-3">
+                                <a href="?edit=<?= (int) $s['id'] ?>" class="text-blue-600 hover:underline">Edit</a>
+                                <form method="POST" class="inline" onsubmit="return confirm('Delete this student? This cannot be undone.')">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="action" value="delete">
+                                    <input type="hidden" name="id" value="<?= (int) $s['id'] ?>">
+                                    <button type="submit" class="text-red-600 hover:underline">Delete</button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                 <?php endforeach; ?>

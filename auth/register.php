@@ -2,21 +2,24 @@
 // auth/register.php
 session_start();
 require '../config/db.php';
+require '../includes/csrf.php';
 
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Reject the request before doing any work if the CSRF token is wrong
+    csrf_verify();
+
     $full_name = trim($_POST['full_name']);
     $email = trim($_POST['email']);
-    $phone = trim($_POST['phone']);
     $matric_number = trim($_POST['matric_number']);
-    $department = trim($_POST['department']);
-    $level = trim($_POST['level']);
     $password = $_POST['password'];
     $confirm_password = $_POST['confirm_password'];
 
     if ($password !== $confirm_password) {
         $error = "Passwords do not match.";
+    } elseif (strlen($password) < 8) {
+        $error = "Password must be at least 8 characters.";
     } else {
         $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ?");
         $stmt->execute([$email]);
@@ -33,8 +36,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt->execute([$email, $hashed_password]);
                 $user_id = $pdo->lastInsertId();
 
-                $stmt = $pdo->prepare("INSERT INTO students (user_id, full_name, phone, matric_number, department, level) VALUES (?, ?, ?, ?, ?, ?)");
-                $stmt->execute([$user_id, $full_name, $phone, $matric_number, $department, $level]);
+                // phone, department and level are optional and default to NULL in the database
+                $stmt = $pdo->prepare("INSERT INTO students (user_id, full_name, matric_number) VALUES (?, ?, ?)");
+                $stmt->execute([$user_id, $full_name, $matric_number]);
 
                 $pdo->commit();
 
@@ -78,6 +82,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php endif; ?>
 
         <form method="POST" class="grid grid-cols-2 gap-4">
+            <?= csrf_field() ?>
+
             <div class="col-span-2">
                 <label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Full Name</label>
                 <input type="text" name="full_name" placeholder="e.g. John Doe" required class="w-full border dark:border-gray-600 dark:bg-gray-700 dark:text-white p-2 rounded">
@@ -89,31 +95,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
 
             <div>
-                <label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Phone Number</label>
-                <input type="text" name="phone" placeholder="080..." class="w-full border dark:border-gray-600 dark:bg-gray-700 dark:text-white p-2 rounded">
-            </div>
-
-            <div>
                 <label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Matric Number</label>
                 <input type="text" name="matric_number" placeholder="e.g. CSC/2021/001" required class="w-full border dark:border-gray-600 dark:bg-gray-700 dark:text-white p-2 rounded">
             </div>
 
             <div>
-                <label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Department</label>
-                <input type="text" name="department" placeholder="e.g. Computer Science" class="w-full border dark:border-gray-600 dark:bg-gray-700 dark:text-white p-2 rounded">
-            </div>
-
-            <div>
-                <label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Level</label>
-                <input type="text" name="level" placeholder="e.g. 200" class="w-full border dark:border-gray-600 dark:bg-gray-700 dark:text-white p-2 rounded">
-            </div>
-
-            <div></div>
-
-            <div>
                 <label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Password</label>
                 <div class="relative">
-                    <input type="password" id="password" name="password" placeholder="••••••••" required
+                    <input type="password" id="password" name="password" placeholder="At least 8 characters" required minlength="8"
                         class="w-full border dark:border-gray-600 dark:bg-gray-700 dark:text-white p-2 pr-10 rounded">
                     <button type="button" onclick="togglePassword('password', 'eyeIcon1')"
                         class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400">
@@ -128,7 +117,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div>
                 <label class="block text-sm text-gray-600 dark:text-gray-300 mb-1">Confirm Password</label>
                 <div class="relative">
-                    <input type="password" id="confirm_password" name="confirm_password" placeholder="••••••••" required
+                    <input type="password" id="confirm_password" name="confirm_password" placeholder="Repeat your password" required
                         class="w-full border dark:border-gray-600 dark:bg-gray-700 dark:text-white p-2 pr-10 rounded">
                     <button type="button" onclick="togglePassword('confirm_password', 'eyeIcon2')"
                         class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400">
